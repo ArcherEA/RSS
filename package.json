@@ -1,0 +1,15 @@
+{
+  "name": "rss-reader",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "pnpm --filter @rss/web dev",
+    "build": "pnpm --filter @rss/web build",
+    "typecheck": "pnpm -r typecheck",
+    "db:migrate": "node scripts/migrate.mjs",
+    "functions:deploy": "node scripts/deploy-functions.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
