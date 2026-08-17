@@ -38,7 +38,9 @@ dependency.
 ## Prerequisites
 
 - A running self-hosted Supabase Docker stack (this repo assumes container names
-  `supabase-db` / `supabase-edge-functions`)
+  `supabase-db` / `supabase-edge-functions`) — see
+  [docs/supabase-setup.md](docs/supabase-setup.md) for starting it and wiring
+  the connection env vars
 - A running RSSHub (default `http://localhost:1200`) — optional
 - Node 20+, pnpm
 
