@@ -40,7 +40,7 @@ docker compose down       # stop (keeps data in the db volume)
 | Postgres | `supabase-db` | `localhost:5432` | database; `pnpm db:migrate` runs `psql` inside this container |
 | Pooler (Supavisor) | `supabase-pooler` | `localhost:6543` | pooled Postgres connections |
 | Edge Functions | `supabase-edge-functions` | via Kong `/functions/v1/*` | runs `refresh-feeds` |
-| Mailpit | `supabase-mail` | `http://localhost:8025` | catches auth emails (signup, password reset) locally |
+| Mailpit *(custom — not in the stock bundle; see below)* | `supabase-mail` | `http://localhost:8025` | catches auth emails (signup, password reset) locally |
 
 ## How this repo connects to it
 
@@ -68,6 +68,63 @@ The stack's own `.env` must also define, for the RSS reader:
 - `SITE_URL` / `ADDITIONAL_REDIRECT_URLS` — set to the web app origin
   (`http://localhost:5173`, `http://localhost:5173/*`) so auth email links
   return to the app.
+
+> ⚠️ In a Compose stack, values in `.env` are only used for **interpolation** —
+> a container sees a variable only if its service references it. The
+> `refresh-feeds` Edge Function reads `CRON_SECRET` / `RSSHUB_BASE_URL` from its
+> **own container env**, so you must also add them under the `functions` service
+> in the stack's `docker-compose.yml` and recreate that container:
+>
+> ```yaml
+> # docker-compose.yml — under the `functions:` service
+>     environment:
+>       RSSHUB_BASE_URL: ${RSSHUB_BASE_URL:-http://host.docker.internal:1200}
+>       CRON_SECRET: ${CRON_SECRET:-}
+> ```
+>
+> ```bash
+> docker compose up -d functions
+> ```
+>
+> Skip this and pg_cron's calls to `refresh-feeds` return **401** — the function
+> never sees `CRON_SECRET`.
+
+## Mailpit for local auth emails (custom addition)
+
+The official bundle ships an SMTP **placeholder** pointing at a mail container
+that never runs, so a fresh clone has **no working auth emails and no port
+8025**. This project adds [Mailpit](https://github.com/axllent/mailpit) to
+capture signup / password-reset emails locally. To reproduce it on a new
+machine, add a `mail` service to the stack's `docker-compose.yml`:
+
+```yaml
+# docker-compose.yml
+  mail:
+    image: axllent/mailpit
+    container_name: supabase-mail
+    ports:
+      - "8025:8025"   # web UI
+```
+
+Then point the stack's `.env` SMTP at it — Mailpit needs no auth, and GoTrue
+refuses to send credentials over a plaintext connection, so leave user/pass
+blank:
+
+```
+SMTP_HOST=supabase-mail
+SMTP_PORT=1025
+SMTP_USER=
+SMTP_PASS=
+SITE_URL=http://localhost:5173
+ADDITIONAL_REDIRECT_URLS="http://localhost:5173/*"
+```
+
+```bash
+docker compose up -d mail auth
+```
+
+Read the inbox at `http://localhost:8025` (or `GET /api/v1/messages`). If you
+don't need local auth emails, you can skip Mailpit entirely.
 
 ## Apply this repo's schema & functions
 
